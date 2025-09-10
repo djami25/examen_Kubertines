@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-deployment-eval
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: datascientest-eval
+  template:
+    metadata:
+      labels:
+        app: datascientest-eval
+    spec:
+      containers:
+      - name: mysql
+        image: datascientest/mysql-k8s:1.0.0
+        ports:
+        - containerPort: 3306
+        env:
+        - name: MYSQL_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: my-secret-eval
+              key: MYSQL_ROOT_PASSWORD
+        - name: MYSQL_DATABASE
+          value: "Main"
+        readinessProbe:
+          tcpSocket:
+            port: 3306
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        resources:
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+      - name: fastapi
+        image: datascientest/fastapi-k8s:1.0.0
+        ports:
+        - containerPort: 8000
+        env:
+        - name: MYSQL_HOST
+          value: "127.0.0.1"
+        - name: MYSQL_PORT
+          value: "3306"
+        - name: MYSQL_USER
+          value: "root"
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: my-secret-eval
+              key: MYSQL_PASSWORD
+        - name: MYSQL_DATABASE
+          value: "Main"
+        readinessProbe:
+          httpGet:
+            path: /status
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 5
